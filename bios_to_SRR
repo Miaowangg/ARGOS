@@ -1,0 +1,46 @@
+from Bio import Entrez
+import xml.etree.ElementTree as ET
+import time
+
+Entrez.email = "your.email@example.com"  # Replace with your actual email
+
+def get_srr_comma_list(biosample_id):
+    """Fetch and print all SRR accessions for a given BioSample ID."""
+    try:
+        # Use Entrez.esearch and parse manually
+        handle = Entrez.esearch(db="sra", term=biosample_id, retmax=1000, retmode="xml")
+        raw_xml = handle.read()
+        handle.close()
+
+        root = ET.fromstring(raw_xml)
+        id_list = [elem.text for elem in root.findall(".//Id")]
+
+        if not id_list:
+            print(f"No SRA records found for {biosample_id}")
+            return
+
+        srr_list = []
+        for uid in id_list:
+            handle = Entrez.efetch(db="sra", id=uid, retmode="xml")
+            raw_xml = handle.read()
+            handle.close()
+
+            root = ET.fromstring(raw_xml)
+            for run in root.findall(".//RUN"):
+                srr = run.attrib.get("accession")
+                if srr:
+                    srr_list.append(srr)
+
+            time.sleep(0.3)
+
+        if srr_list:
+            print(', '.join(srr_list))
+        else:
+            print(f"No SRR accessions found for {biosample_id}")
+
+    except Exception as e:
+        print(f"Error occurred while processing {biosample_id}: {e}")
+
+# Example usage
+biosample_id = "SAMN18499594"
+get_srr_comma_list(biosample_id)
